@@ -387,6 +387,11 @@ func TestDecodeAgentText(t *testing.T) {
 	if got := decodeAgentText("plain prose, no json"); got != "" {
 		t.Fatalf("non-json must decode empty, got %q", got)
 	}
+
+	localPretty := "{\n  \"Output\": \"{\\\"q\\\": \\\"test\\\"}\\ndone\",\n  \"Steps\": 2,\n  \"StopReason\": \"done\"\n}\n"
+	if got := decodeAgentText(localPretty); got != "{\"q\": \"test\"}\ndone" {
+		t.Fatalf("local-agent pretty JSON decode wrong: %q", got)
+	}
 }
 
 func TestTruncateDiff(t *testing.T) {

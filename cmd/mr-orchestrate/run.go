@@ -462,7 +462,7 @@ func doRun(opts runOpts, out io.Writer) (exitCode int, err error) {
 		// models; agent door for the agentic class/model). The door is keyed on the
 		// resolved class (rf.TaskClass) + model. resolveLane's auto→local handoff is
 		// unchanged (it fires only for laneFlag=="auto", before this switch).
-		return runLocalLane(out, opts.Prompt, rf.TaskClass, resolvedModel, opts.CWD, opts.TimeoutSec, opts.Live, opts.Origin, opts.Desc, rf, sf)
+		return runLocalLane(out, opts.Prompt, rf.TaskClass, resolvedModel, opts.CWD, opts.TimeoutSec, extraArgs, opts.Live, opts.Origin, opts.Desc, rf, sf)
 	default:
 		return 1, fmt.Errorf("run: unknown lane %q (available: claude, codex, copilot, glm, local, groq, cloudflare, openrouter, nim, gemini, auto)", resolvedLane)
 	}

@@ -131,7 +131,7 @@ func TestFaultLocalMissingBinaryClassifiesSpawnErrorNoPanic(t *testing.T) {
 	}()
 	var out strings.Builder
 	// Cascade door (default class) — the harness binary is unreachable.
-	code, err := runLocalLane(&out, "reverse this string", "mechanical-text", "", "", 5, true, "cli", "fault test", recFields{}, strategyFields{})
+	code, err := runLocalLane(&out, "reverse this string", "mechanical-text", "", "", 5, nil, true, "cli", "fault test", recFields{}, strategyFields{})
 	if err != nil {
 		t.Fatalf("fail-open: a missing local binary is a classified Outcome, not a Go error: %v", err)
 	}

@@ -10,7 +10,7 @@ import (
 	"os"
 )
 
-var version = "0.43.2"
+var version = "0.44.0"
 
 func main() {
 	if len(os.Args) < 2 {

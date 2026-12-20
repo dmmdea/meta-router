@@ -61,7 +61,7 @@ func TestReplayOneFreeLaneRowCarriesServedModel(t *testing.T) {
 	cfg := policyeval.Config{Lane: "nim", Model: "nvidia/nemotron-3-ultra-550b-a55b", Effort: policyeval.EffortUnrecorded}
 	t.Setenv("GOLDREPLAY_FAKE_ORCH_STDOUT", `{"model":"nvidia/nemotron-3-ultra-550b-a55b","choices":[{"finish_reason":"stop","message":{"content":"answer x"}}],"usage":{"prompt_tokens":3,"completion_tokens":2}}`+"\n")
 	t.Setenv("GOLDREPLAY_FAKE_ORCH_EXIT", "0")
-	row := replayOne(tasks[0], cfg, 1, os.Args[0], "", "", 30, 10, "")
+	row := replayOne(tasks[0], cfg, 1, os.Args[0], "", "", 30, 10, "", "")
 	if row.OutcomeClass != "ok" || !row.Dispatched || !row.VerifierPass {
 		t.Fatalf("fake free dispatch must read ok+pass: %+v", row)
 	}

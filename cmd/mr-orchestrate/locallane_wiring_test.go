@@ -46,7 +46,7 @@ func TestRunLocalLaneDryRunDoorSelection(t *testing.T) {
 
 	var out bytes.Buffer
 	// verify-gate → cascade door, triage verb.
-	code, err := runLocalLane(&out, "check this", "verify-gate", "qwythos", "", 30, false, "cli", "d", recFields{}, strategyFields{})
+	code, err := runLocalLane(&out, "check this", "verify-gate", "qwythos", "", 30, nil, false, "cli", "d", recFields{}, strategyFields{})
 	if err != nil || code != 0 {
 		t.Fatalf("dry-run must succeed: code=%d err=%v", code, err)
 	}
@@ -57,7 +57,7 @@ func TestRunLocalLaneDryRunDoorSelection(t *testing.T) {
 
 	out.Reset()
 	// hard-case-reclaim → agent door.
-	code, err = runLocalLane(&out, "reclaim", "hard-case-reclaim", "qwythos-think", "", 30, false, "cli", "d", recFields{}, strategyFields{})
+	code, err = runLocalLane(&out, "reclaim", "hard-case-reclaim", "qwythos-think", "", 30, nil, false, "cli", "d", recFields{}, strategyFields{})
 	if err != nil || code != 0 {
 		t.Fatalf("dry-run must succeed: code=%d err=%v", code, err)
 	}
@@ -79,7 +79,7 @@ func TestRunLocalLaneFailOpenAppendsOneReceiptNoLedger(t *testing.T) {
 
 	var out bytes.Buffer
 	// mechanical-text → cascade door; the missing binary must fail open.
-	code, err := runLocalLane(&out, "summarize me", "mechanical-text", "gemma4-cascade", "", 30, true,
+	code, err := runLocalLane(&out, "summarize me", "mechanical-text", "gemma4-cascade", "", 30, nil, true,
 		"strategy", "node0", recFields{TaskClass: "mechanical-text"},
 		strategyFields{DispatchID: "abc123", StepID: 0, Attempt: 1})
 	if err != nil {
@@ -125,7 +125,7 @@ func TestRunLocalLaneDeferredRelegates(t *testing.T) {
 	}
 
 	var out bytes.Buffer
-	code, err := runLocalLane(&out, "summarize me", "doc-summarize", "qwythos", "", 30, true,
+	code, err := runLocalLane(&out, "summarize me", "doc-summarize", "qwythos", "", 30, nil, true,
 		"strategy", "node0", recFields{TaskClass: "doc-summarize"}, strategyFields{DispatchID: "d", StepID: 1})
 	if err != nil {
 		t.Fatalf("defer must not error: %v", err)
@@ -160,7 +160,7 @@ func TestRunLocalLaneOKThroughStub(t *testing.T) {
 	}
 
 	var out bytes.Buffer
-	code, err := runLocalLane(&out, "summarize me", "mechanical-text", "gemma4-cascade", "", 30, true,
+	code, err := runLocalLane(&out, "summarize me", "mechanical-text", "gemma4-cascade", "", 30, nil, true,
 		"cli", "node0", recFields{TaskClass: "mechanical-text"}, strategyFields{})
 	if err != nil {
 		t.Fatalf("ok must not error: %v", err)

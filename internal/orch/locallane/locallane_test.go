@@ -120,8 +120,9 @@ func TestDoorRouting(t *testing.T) {
 		{"hard-case-reclaim", "qwythos-think", doorAgent, ""},
 		{"", "gemma4-cascade", doorCascade, "summarize"},                       // cascade model, no class
 		{"", "qwythos-think", doorAgent, ""},                                   // agentic model, no class
-		{"", "", doorCascade, "summarize"},                                     // ambiguous → cascade default
-		{"some-unknown-class", "some-unknown-model", doorCascade, "summarize"}, // unknown → cascade default
+		{"", "", doorCascade, "summarize"},                                   // ambiguous → cascade default
+		{"some-unknown-class", "some-unknown-model", doorAgent, ""},          // explicit seat pin → agent door
+		{"mechanical-text", "example-agent-seat", doorAgent, ""},             // explicit seat pin ignores class → agent door
 	}
 	for _, tc := range cases {
 		d, verb := resolveDoor(tc.class, tc.model)
@@ -130,6 +131,26 @@ func TestDoorRouting(t *testing.T) {
 		}
 		if verb != tc.wantVerb {
 			t.Errorf("resolveDoor(%q,%q) verb=%q, want %q", tc.class, tc.model, verb, tc.wantVerb)
+		}
+	}
+}
+
+func TestValidateExtra(t *testing.T) {
+	ok := []string{"--allow-write", "--allow-overwrite", "--base", "http://127.0.0.1:11436", "--rules", "off", "--max-steps", "16"}
+	if err := ValidateExtra(ok); err != nil {
+		t.Fatalf("expected valid extra flags to pass, got %v", err)
+	}
+	for _, bad := range [][]string{
+		{"--allow-shell"},
+		{"-allow-fetch=true"},
+		{"--ALLOW-RUN"},
+		{"--allow-github"},
+		{"--serve"},
+		{"--queue", "goals.jsonl"},
+		{"--memory"},
+	} {
+		if err := ValidateExtra(bad); err == nil {
+			t.Errorf("ValidateExtra(%v) = nil, want error", bad)
 		}
 	}
 }

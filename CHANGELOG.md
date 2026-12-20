@@ -4,6 +4,17 @@ All notable changes to `meta-router` are documented in this file.
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versioning: [SemVer](https://semver.org/).
 
+## [0.44.0] — 2026-12-20
+
+### Added — explicit local seat pins and replay support on the local agent door
+The local lane previously routed every non-legacy model through the cascade door, which ignores `--model`, and gave `mr-goldreplay` no way to forward local-agent flags or unwrap pretty-printed `local-agent --json` output.
+
+- `locallane.ResolveDoor` now routes any explicit non-empty model pin other than the legacy cascade identifiers (`gemma4-cascade`, `qwythos`) to `DoorAgent`.
+- Added `locallane.RunOpts`, `RunWithOpts` (forwarding `--model` and validated extra flags), and `ValidateExtra` rejecting capability-escalation flags (`--allow-shell`, `--allow-run`, `--allow-fetch`, `--allow-search`, `--allow-browse`, `--allow-github`, `--serve`, `--queue`, `--memory`).
+- `runLocalLane` accepts `--extra` on the agent door (refusing it on the cascade door and rejecting forbidden flags before spawn) and prints `model`/`extra` in dry-run JSON.
+- `mr-goldreplay` adds `-local-extra`, automatically enables `--allow-write --allow-overwrite --rules off` for local exec tasks inside disposable worktrees, unwraps pretty-printed `local-agent` JSON (`Output`/`StopReason`) in `decodeAgentStream`, and runs `PureCheck` against decoded text when available.
+- **B12:** +128 non-test LOC (measured 32631); `docs/complexity-budget.json` raised to 32650.
+
 ## [0.43.2] — 2026-11-06
 
 ### Fixed — the Claude lane reads its quota where the login really lives
