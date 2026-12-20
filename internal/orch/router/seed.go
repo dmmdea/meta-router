@@ -59,6 +59,7 @@ func Seed() Table {
 			{Lane: "glm", Model: "glm-5.2", Effort: "high", Rank: 1, Evidence: "entelligence head-to-head 25/45 == Opus-4.7 tie on identical scaffold at ~46% cost; best-harness TB 82.7 (Z.ai-run)"},
 			{Lane: "claude", Model: "claude-sonnet-5", Effort: "high", Rank: 2, Evidence: "Sonnet 5: Anthropic's speed+intelligence tier, $2/$10 permanent (frontier v5 §2.1); keeps volume off the binding Claude weekly only when GLM masked"},
 			{Lane: "claude", Model: "claude-opus-5", Effort: "high", Rank: 3, Evidence: "quality ceiling fallback (R14: capacity is there to be used); Anthropic: 'start with Opus 5 for most workloads' (frontier v5 §2.1)"},
+			{Lane: "local", Model: "qwen4-35b-a3b-strata-3card", Effort: "", Rank: 4, Evidence: "V2 gold probe (2026-12-20, n=1): quick-edit 4/10 (40.0%, heldout 2/4 = 50.0% tie vs opus5 high 50.0%), agentic-coding 3/12 (25.0%, heldout 0/5). Zero-cost overflow fallback behind cloud tiers"},
 		},
 		ManyTool: {
 			{Lane: "claude", Model: "claude-opus-5", Effort: "xhigh", Rank: 1, Evidence: "LEGACY FIGURE: Tool-Decathlon 59.9 > 55.6 > 48.2 was measured on Opus 4.8 (vendor-against-interest, Z.ai reports its own loss — baseline §1); no Opus 5 Tool-Decathlon figure published as of 2026-09-06 (frontier v5 A1). Rank held on the family prior (>2x Opus 4.8 Frontier-Bench v0.1, vendor relative) — re-verify on the next board refresh"},
@@ -95,22 +96,22 @@ func Seed() Table {
 			{Lane: "glm", Model: "glm-5.2", Effort: "high", Rank: 2, Evidence: "stronger sibling when the 4.7 case is marginal (R14a default-up)"},
 		},
 		MechanicalText: {
-			{Lane: "glm", Model: "glm-5.2", Effort: "low", Rank: 1, Evidence: "V2 gold probe (all trials, 2026-07-22): gold-stakes extraction — glm 5/10 = codex = claude (3-way tie at 0.500), local 1/10. Cheapest cloud takes the tie (B'1 gold-stakes floor)"},
-			{Lane: "codex", Model: "gpt-5.6-terra", Effort: "low", Rank: 2, Evidence: "V2 gold probe: 5/10 tie tier"},
-			{Lane: "claude", Model: "claude-sonnet-5", Effort: "low", Rank: 3, Evidence: "V2 gold probe: 5/10 tie tier; last of the tie to protect the binding window"},
-			{Lane: "local", Model: "gemma4-cascade", Effort: "", Rank: 4, Evidence: "demoted from rank 1 on the gold probe (1/10 gold-stakes extraction). Its 0.920 runtime-mechanical measurement stands — local remains the door for offload-tier work, not for gold-stakes extraction"},
+			{Lane: "local", Model: "qwen4-35b-a3b-strata-3card", Effort: "", Rank: 1, Evidence: "V2 gold probe (2026-12-20, n=1): extraction 6/10 (60.0%) vs claude-opus-5 high 15/27 (55.6%); heldout 3/4 (75.0%) == opus5 high 9/12 (75.0%). Replaces legacy gemma4-cascade (1/10); zero-cost rank 1"},
+			{Lane: "glm", Model: "glm-5.2", Effort: "low", Rank: 2, Evidence: "V2 gold probe (all trials, 2026-07-22): gold-stakes extraction — glm 5/10 = codex = claude (3-way tie at 0.500)"},
+			{Lane: "codex", Model: "gpt-5.6-terra", Effort: "low", Rank: 3, Evidence: "V2 gold probe: 5/10 tie tier"},
+			{Lane: "claude", Model: "claude-sonnet-5", Effort: "low", Rank: 4, Evidence: "V2 gold probe: 5/10 tie tier; last of the cloud fallbacks to protect the binding window"},
 		},
 		DocSummarize: {
-			{Lane: "local", Model: "qwythos", Effort: "", Rank: 1, Evidence: "operator-verified config, ≤32K (baseline §1)"},
-			{Lane: "glm", Model: "glm-4.7", Effort: "low", Rank: 2, Evidence: "cheap overflow when >32K or local deferred"},
+			{Lane: "local", Model: "qwen4-35b-a3b-strata-3card", Effort: "", Rank: 1, Evidence: "V2 gold probe (2026-12-20, n=1): measured flagship local seat (extraction 6/10, 262k ctx); replaces retired legacy local model"},
+			{Lane: "glm", Model: "glm-4.7", Effort: "low", Rank: 2, Evidence: "cheap overflow when >262K or local deferred"},
 		},
 		VerifyGate: {
-			{Lane: "claude", Model: "claude-sonnet-5", Effort: "medium", Rank: 1, Evidence: "V2 gold-set probe 2026-07-19 (the probe this entry OWED): local qwythos 0/12 on gold-level adversarial review; claude-sonnet 5/12 best"},
+			{Lane: "claude", Model: "claude-sonnet-5", Effort: "medium", Rank: 1, Evidence: "V2 gold-set probe 2026-07-19 (the probe this entry OWED): local 0/12 on gold-level adversarial review; claude-sonnet 5/12 best"},
 			{Lane: "codex", Model: "gpt-5.6-terra", Effort: "medium", Rank: 2, Evidence: "V2 gold-set probe: codex 3/12 on gold review — second measured tier"},
-			{Lane: "local", Model: "qwythos", Effort: "", Rank: 3, Evidence: "demoted from rank 1 by its own owed probe (0/12); retained as the cheap gate for runtime-tier checks (baseline §2: local may GATE, never RE-LABEL)"},
+			{Lane: "local", Model: "qwen4-35b-a3b-strata-3card", Effort: "", Rank: 3, Evidence: "V2 gold probe (2026-12-20, n=1): 0/12 on gold review (empty cwd); replaces retired legacy local model as cheap fallback below cloud tiers"},
 		},
 		HardCaseReclaim: {
-			{Lane: "local", Model: "qwythos-think", Effort: "", Rank: 1, Evidence: "operator-measured strictly non-negative, 88→100% coverage (baseline §1)"},
+			{Lane: "local", Model: "qwen4-35b-a3b-strata-3card", Effort: "", Rank: 1, Evidence: "V2 gold probe (2026-12-20, n=1): measured flagship local seat (quick-edit 4/10, agentic-coding 3/12, extraction 6/10); replaces retired legacy local thinking model"},
 			{Lane: "glm", Model: "glm-5.2", Effort: "high", Rank: 2, Evidence: "cloud reclaim = the workhorse prior"},
 		},
 	}

@@ -4,6 +4,12 @@ All notable changes to `meta-router` are documented in this file.
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versioning: [SemVer](https://semver.org/).
 
+## [0.44.1] — 2026-12-20
+
+### Changed — retire legacy unmeasured local models and rank measured `qwen4-35b-a3b-strata-3card`
+- Replaced retired local models `qwythos` and `qwythos-think` across `DocSummarize`, `VerifyGate`, and `HardCaseReclaim` with the measured `qwen4-35b-a3b-strata-3card` seat and removed both legacy entries from B15 `knownUncovered` (leaving only `codex|gpt-5.5` and `glm|glm-4.7`).
+- Promoted `local|qwen4-35b-a3b-strata-3card` to rank 1 on `MechanicalText` (extraction: 6/10 = 60.0% vs `claude-opus-5` high 55.6%; heldout 3/4 = 75.0% tie) and added it as rank-4 overflow fallback on `Workhorse` (quick-edit 4/10 = 40.0%, heldout 50.0% tie; agentic-coding 3/12 = 25.0%, heldout 0/5). `research` (33.3% vs 63.9%) and `review` (0/12 empty cwd) remain behind cloud tiers.
+
 ## [0.44.0] — 2026-12-20
 
 ### Added — explicit local seat pins and replay support on the local agent door
