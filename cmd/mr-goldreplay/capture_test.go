@@ -262,14 +262,14 @@ func TestReplayOneRecordsDiffProvenance(t *testing.T) {
 	t.Setenv("GOLDREPLAY_FAKE_VERIFY_STDOUT", `{"pass":true}`)
 	t.Setenv("GOLDREPLAY_FAKE_VERIFY_EXIT", "0")
 	t.Setenv("GOLDREPLAY_FAKE_VERIFY_EXPECT", "+hello") // the verifier must receive the agent's edit
-	row := replayOne(task, cfg, 1, os.Args[0], os.Args[0], repos, 30, 10, "")
+	row := replayOne(task, cfg, 1, os.Args[0], os.Args[0], repos, 30, 10, "", "")
 	if row.OutcomeClass != "ok" || !row.VerifierPass || row.DiffSource != diffSourceWorktree || row.DiffTruncatedLines != 0 {
 		t.Fatalf("worktree case: %+v", row)
 	}
 	// Precedence: the agent edits in place AND prints a diff — the worktree
 	// wins, the printed text is ignored, nothing is "truncated".
 	t.Setenv("GOLDREPLAY_FAKE_ORCH_STDOUT", `{"type":"assistant.message","data":{"content":"diff --git a/zz b/zz\n--- a/zz\n+++ b/zz\n@@ -1 +1 @@\n-q\n+r\n\nAlso narrating."}}`+"\n")
-	row = replayOne(task, cfg, 1, os.Args[0], os.Args[0], repos, 30, 10, "")
+	row = replayOne(task, cfg, 1, os.Args[0], os.Args[0], repos, 30, 10, "", "")
 	if row.OutcomeClass != "ok" || !row.VerifierPass || row.DiffSource != diffSourceWorktree || row.DiffTruncatedLines != 0 {
 		t.Fatalf("worktree must take precedence over a printed diff: %+v", row)
 	}
@@ -282,7 +282,7 @@ func TestReplayOneRecordsDiffProvenance(t *testing.T) {
 	// worktree + apply-stage failure → hole (the whole point of A1).
 	t.Setenv("GOLDREPLAY_FAKE_VERIFY_STDOUT", `{"pass":false,"detail":"git apply: exit status 128\nerror: corrupt patch"}`)
 	t.Setenv("GOLDREPLAY_FAKE_VERIFY_EXIT", "1")
-	row = replayOne(task, cfg, 1, os.Args[0], os.Args[0], repos, 30, 10, "")
+	row = replayOne(task, cfg, 1, os.Args[0], os.Args[0], repos, 30, 10, "", "")
 	if row.OutcomeClass != "verify_error" || row.DiffSource != diffSourceWorktree || policyeval.IsEvidence(row.Dispatched, row.OutcomeClass, row.Quarantined) {
 		t.Fatalf("worktree apply failure must be a hole end to end: %+v", row)
 	}
@@ -292,7 +292,7 @@ func TestReplayOneRecordsDiffProvenance(t *testing.T) {
 	// failure stays a measured failure.
 	t.Setenv("GOLDREPLAY_FAKE_ORCH_WRITE", "")
 	t.Setenv("GOLDREPLAY_FAKE_ORCH_STDOUT", `{"type":"assistant.message","data":{"content":"Fix:\n\ndiff --git a/a.txt b/a.txt\n--- a/a.txt\n+++ b/a.txt\n@@ -1 +1 @@\n-one\n+uno\n\nThat should do it.\nDone.","model":"gpt-5.6-terra"}}`+"\n")
-	row = replayOne(task, cfg, 1, os.Args[0], os.Args[0], repos, 30, 10, "")
+	row = replayOne(task, cfg, 1, os.Args[0], os.Args[0], repos, 30, 10, "", "")
 	if row.OutcomeClass != "ok" || row.VerifierPass || row.DiffSource != diffSourcePrinted || row.DiffTruncatedLines != 2 {
 		t.Fatalf("printed case: %+v", row)
 	}
@@ -302,7 +302,7 @@ func TestReplayOneRecordsDiffProvenance(t *testing.T) {
 
 	// none: prose only.
 	t.Setenv("GOLDREPLAY_FAKE_ORCH_STDOUT", `{"type":"assistant.message","data":{"content":"I could not make the change."}}`+"\n")
-	row = replayOne(task, cfg, 1, os.Args[0], os.Args[0], repos, 30, 10, "")
+	row = replayOne(task, cfg, 1, os.Args[0], os.Args[0], repos, 30, 10, "", "")
 	if row.OutcomeClass != "ok" || row.VerifierPass || row.DiffSource != diffSourceNone || row.Note != "no diff in output" {
 		t.Fatalf("prose-only case: %+v", row)
 	}
@@ -472,7 +472,7 @@ func TestReplayOneCaptureFailureIsHole(t *testing.T) {
 	t.Setenv("GOLDREPLAY_FAKE_ORCH_STDOUT", "edited in place\n")
 	t.Setenv("GOLDREPLAY_FAKE_ORCH_EXIT", "0")
 	t.Setenv("GOLDREPLAY_FAKE_ORCH_BREAK", "1")
-	row := replayOne(task, cfg, 1, os.Args[0], os.Args[0], "tr="+dir, 30, 10, "")
+	row := replayOne(task, cfg, 1, os.Args[0], os.Args[0], "tr="+dir, 30, 10, "", "")
 	if row.OutcomeClass != "verify_error" || policyeval.IsEvidence(row.Dispatched, row.OutcomeClass, row.Quarantined) {
 		t.Fatalf("a failed capture must be a hole: %+v", row)
 	}
@@ -485,7 +485,7 @@ func TestReplayOneCaptureFailureIsHole(t *testing.T) {
 	// (a PNG fixture) makes the capture carry a "Binary files" stanza the
 	// verifier cannot apply — a hole naming the stanza, not a model failure.
 	t.Setenv("GOLDREPLAY_FAKE_ORCH_WRITE", "assets/logo.png=hex:89504e470d0a1a0a0000000d49484452")
-	row = replayOne(task, cfg, 1, os.Args[0], os.Args[0], "tr="+dir, 30, 10, "")
+	row = replayOne(task, cfg, 1, os.Args[0], os.Args[0], "tr="+dir, 30, 10, "", "")
 	if row.OutcomeClass != "verify_error" || !strings.Contains(row.Note, "not a patch: Binary files") {
 		t.Fatalf("binary stanza must be a hole at the seam: %+v", row)
 	}
@@ -509,7 +509,7 @@ func TestReplayOneWorktreeAddNoteCarriesFatalLine(t *testing.T) {
 	task := goldtask.Task{ID: "AC-T3", Class: "agentic-coding", Split: "tuning", Repo: "tr", Prompt: "edit",
 		Verify: goldtask.VerifySpec{Kind: "vgo", Repo: "tr", Parent: head, Resolving: head, Pkgs: []string{"./..."}}}
 	t.Setenv("GOLDREPLAY_FAKE_ORCH_STDOUT", "never reached\n")
-	row := replayOne(task, policyeval.Config{Lane: "codex", Model: "m", Effort: "high"}, 1, os.Args[0], os.Args[0], "tr="+dir, 30, 10, "")
+	row := replayOne(task, policyeval.Config{Lane: "codex", Model: "m", Effort: "high"}, 1, os.Args[0], os.Args[0], "tr="+dir, 30, 10, "", "")
 	if row.OutcomeClass != "error" || !strings.Contains(row.Note, "already exists") {
 		t.Fatalf("note must carry the fatal line: %+v", row)
 	}

@@ -115,7 +115,7 @@ func TestLocalLimiterDeniesAndRelegates(t *testing.T) {
 	}
 
 	var out bytes.Buffer
-	code, err := runLocalLane(&out, "summarize this", "doc-summarize", "gemma4-cascade", "", 5, true, "cli", "", recFields{}, strategyFields{})
+	code, err := runLocalLane(&out, "summarize this", "doc-summarize", "gemma4-cascade", "", 5, nil, true, "cli", "", recFields{}, strategyFields{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -210,7 +210,7 @@ func TestAdapterFailuresArmBreakerEndToEnd(t *testing.T) {
 	}
 	var out bytes.Buffer
 	for i := 0; i < 2; i++ { // threshold 2
-		if _, err := runLocalLane(&out, "p", "doc-summarize", "gemma4-cascade", "", 5, true, "cli", "", recFields{}, strategyFields{}); err != nil {
+		if _, err := runLocalLane(&out, "p", "doc-summarize", "gemma4-cascade", "", 5, nil, true, "cli", "", recFields{}, strategyFields{}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -232,11 +232,11 @@ func TestLimiterPersistsStampsAcrossRuns(t *testing.T) {
 		t.Fatal(err)
 	}
 	var out bytes.Buffer
-	if code, err := runLocalLane(&out, "p", "doc-summarize", "gemma4-cascade", "", 5, true, "cli", "", recFields{}, strategyFields{}); err != nil || code == exitDeferred {
+	if code, err := runLocalLane(&out, "p", "doc-summarize", "gemma4-cascade", "", 5, nil, true, "cli", "", recFields{}, strategyFields{}); err != nil || code == exitDeferred {
 		t.Fatalf("first dispatch must be allowed (spawn_error is fine): code=%d err=%v", code, err)
 	}
 	out.Reset()
-	code, err := runLocalLane(&out, "p", "doc-summarize", "gemma4-cascade", "", 5, true, "cli", "", recFields{}, strategyFields{})
+	code, err := runLocalLane(&out, "p", "doc-summarize", "gemma4-cascade", "", 5, nil, true, "cli", "", recFields{}, strategyFields{})
 	if err != nil {
 		t.Fatal(err)
 	}

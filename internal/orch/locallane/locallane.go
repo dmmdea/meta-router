@@ -31,11 +31,13 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"fmt"
 	"github.com/dmmdea/meta-router/internal/orch/childenv"
 	"os"
 	"os/exec"
 	"runtime"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/dmmdea/meta-router/internal/orch/claudelane"
@@ -82,6 +84,9 @@ func ResolveDoor(class, model string) (Door, string) {
 	if class == "hard-case-reclaim" || model == "qwythos-think" {
 		return DoorAgent, ""
 	}
+	if model != "" && model != "gemma4-cascade" && model != "qwythos" {
+		return DoorAgent, ""
+	}
 	return DoorCascade, cascadeVerbFor(class)
 }
 
@@ -117,17 +122,69 @@ func classFromStop(stop, output string) string {
 	}
 }
 
-// Run shells out to the local-agent binary (agent door) as a black box and
-// returns a classified Outcome + raw stdout. Fail-open: every failure is a
-// classified Outcome, so the error return is always nil here.
-func Run(ctx context.Context, bin, objective, root string, timeoutSec int) (claudelane.Outcome, []byte, error) {
+// RunOpts configures a local-agent (agent door) dispatch.
+type RunOpts struct {
+	Bin        string
+	Objective  string
+	Root       string
+	Model      string
+	Extra      []string
+	TimeoutSec int
+}
+
+// forbiddenAgentFlags rejects capability-escalation flags on the local agent
+// door so callers cannot silently turn a read-only/worktree dispatch into a
+// network, shell, GitHub, server, queue, or memory-mutating invocation.
+var forbiddenAgentFlags = map[string]bool{
+	"allow-shell":  true,
+	"allow-run":    true,
+	"allow-fetch":  true,
+	"allow-search": true,
+	"allow-browse": true,
+	"allow-github": true,
+	"serve":        true,
+	"queue":        true,
+	"memory":       true,
+}
+
+// ValidateExtra checks extra flags destined for local-agent against
+// forbiddenAgentFlags, handling both `-flag`/`--flag` and `=value` forms.
+func ValidateExtra(extra []string) error {
+	for _, tok := range extra {
+		if !strings.HasPrefix(tok, "-") || tok == "-" {
+			continue
+		}
+		name := strings.TrimLeft(tok, "-")
+		if eq := strings.IndexByte(name, '='); eq >= 0 {
+			name = name[:eq]
+		}
+		name = strings.ToLower(name)
+		if forbiddenAgentFlags[name] {
+			return fmt.Errorf("local lane: forbidden flag %q", tok)
+		}
+	}
+	return nil
+}
+
+// RunWithOpts shells out to local-agent with optional explicit model pin and
+// validated extra flags. Fail-open: spawn/runtime failures return a classified
+// Outcome with a nil error; invalid extra flags return an error before spawn.
+func RunWithOpts(ctx context.Context, opts RunOpts) (claudelane.Outcome, []byte, error) {
+	if err := ValidateExtra(opts.Extra); err != nil {
+		return claudelane.Outcome{}, nil, err
+	}
+	root := opts.Root
 	if root == "" {
 		root = "."
 	}
 	// Read-only by default: no --allow-write/-fetch/-shell. --json for the machine
 	// result. objective is a positional (local-agent's splitObjective handles order).
-	args := []string{objective, "--root", root, "--json"}
-	out, errb, runErr := runCmd(ctx, bin, args, timeoutSec)
+	args := []string{opts.Objective, "--root", root, "--json"}
+	if opts.Model != "" {
+		args = append(args, "--model", opts.Model)
+	}
+	args = append(args, opts.Extra...)
+	out, errb, runErr := runCmd(ctx, opts.Bin, args, opts.TimeoutSec)
 	if runErr != nil {
 		if len(out) > 0 {
 			return parseAgent(out), out, nil // nonzero exit that still produced JSON
@@ -135,6 +192,18 @@ func Run(ctx context.Context, bin, objective, root string, timeoutSec int) (clau
 		return spawnErr(runErr, errb), nil, nil
 	}
 	return parseAgent(out), out, nil
+}
+
+// Run shells out to the local-agent binary (agent door) as a black box and
+// returns a classified Outcome + raw stdout. Fail-open: every failure is a
+// classified Outcome, so the error return is always nil here.
+func Run(ctx context.Context, bin, objective, root string, timeoutSec int) (claudelane.Outcome, []byte, error) {
+	return RunWithOpts(ctx, RunOpts{
+		Bin:        bin,
+		Objective:  objective,
+		Root:       root,
+		TimeoutSec: timeoutSec,
+	})
 }
 
 func parseAgent(raw []byte) claudelane.Outcome {

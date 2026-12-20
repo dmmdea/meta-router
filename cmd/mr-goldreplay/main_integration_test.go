@@ -352,7 +352,7 @@ func TestReplayOneCopilotRowCarriesServedModel(t *testing.T) {
 		`{"type":"result","data":{"message":"done"}}` + "\n"
 	t.Setenv("GOLDREPLAY_FAKE_ORCH_STDOUT", stream)
 	t.Setenv("GOLDREPLAY_FAKE_ORCH_EXIT", "0")
-	row := replayOne(tasks[0], cfg, 1, os.Args[0], "", "", 30, 10, "")
+	row := replayOne(tasks[0], cfg, 1, os.Args[0], "", "", 30, 10, "", "")
 	if row.OutcomeClass != "ok" || !row.Dispatched {
 		t.Fatalf("fake dispatch must read as ok: %+v", row)
 	}
@@ -364,12 +364,12 @@ func TestReplayOneCopilotRowCarriesServedModel(t *testing.T) {
 	}
 	// dispatched-not-ok keeps the attribution too.
 	t.Setenv("GOLDREPLAY_FAKE_ORCH_EXIT", "5")
-	row = replayOne(tasks[0], cfg, 1, os.Args[0], "", "", 30, 10, "")
+	row = replayOne(tasks[0], cfg, 1, os.Args[0], "", "", 30, 10, "", "")
 	if row.OutcomeClass != "dispatched-not-ok" || !strings.Contains(row.Note, "served=gpt-5.6-luna") {
 		t.Fatalf("not-ok path lost the served model: %+v", row)
 	}
 	// a non-copilot lane never gets the tag.
-	row = replayOne(tasks[0], policyeval.Config{Lane: "codex", Model: "gpt-5.6-terra", Effort: "high"}, 1, os.Args[0], "", "", 30, 10, "")
+	row = replayOne(tasks[0], policyeval.Config{Lane: "codex", Model: "gpt-5.6-terra", Effort: "high"}, 1, os.Args[0], "", "", 30, 10, "", "")
 	if strings.Contains(row.Note, "served=") {
 		t.Fatalf("codex row must not carry a served tag: %+v", row)
 	}

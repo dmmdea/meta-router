@@ -518,6 +518,8 @@ func decodeAgentStream(stdout string) (text, servedModel string) {
 			parts = append(parts, ev.Item.Text)
 		case ev.Type == "result" && ev.Result != "":
 			parts = append(parts, ev.Result)
+		case ev.StopReason != "" && ev.Output != "":
+			parts = append(parts, ev.Output)
 		case ev.Type == "assistant.message" && len(ev.Data) > 0:
 			var m struct {
 				Content string `json:"content"`
@@ -537,12 +539,16 @@ func decodeAgentStream(stdout string) (text, servedModel string) {
 		// A vendor may pretty-print its body across lines; the line scan above
 		// then sees no complete object. Decode the whole stream once.
 		var ev agentEvent
-		if err := json.Unmarshal([]byte(strings.TrimSpace(stdout)), &ev); err == nil && len(ev.Choices) > 0 {
-			if c := strings.TrimSpace(ev.Choices[0].Message.Content); c != "" {
-				parts = append(parts, c)
-			}
-			if ev.Model != "" {
-				servedModel = ev.Model
+		if err := json.Unmarshal([]byte(strings.TrimSpace(stdout)), &ev); err == nil {
+			if len(ev.Choices) > 0 {
+				if c := strings.TrimSpace(ev.Choices[0].Message.Content); c != "" {
+					parts = append(parts, c)
+				}
+				if ev.Model != "" {
+					servedModel = ev.Model
+				}
+			} else if ev.Output != "" {
+				parts = append(parts, ev.Output)
 			}
 		}
 	}
@@ -558,8 +564,10 @@ type agentEvent struct {
 		Type string `json:"type"`
 		Text string `json:"text"`
 	} `json:"item"`
-	Result  string          `json:"result"`
-	Data    json.RawMessage `json:"data"`
+	Result     string          `json:"result"`
+	Output     string          `json:"Output"`
+	StopReason string          `json:"StopReason"`
+	Data       json.RawMessage `json:"data"`
 	Model   string          `json:"model"`
 	Choices []struct {
 		Message struct {
@@ -675,6 +683,8 @@ func main() {
 	maxNotional := flag.Float64("max-notional", 10, "claude-lane notional guard ceiling (real coding tasks exceed the $2 default)")
 	claudeExtra := flag.String("claude-extra", "--dangerously-skip-permissions",
 		"extra claude-lane flags via run -extra (headless replay agents work tool-enabled in disposable worktrees; empty to disable)")
+	localExtra := flag.String("local-extra", "",
+		"extra local-agent flags forwarded via run -extra (e.g. '--base http://127.0.0.1:11436 --rules off')")
 	quotaRefreshMin := flag.Int("quota-refresh-min", 10, "minutes between quota refreshes (`mr-orchestrate poll`) while cells of a budgeted lane run, so the probe budget and admission read current figures; 0 disables")
 	planOnly := flag.Bool("plan-only", false, "print the cells this run WOULD dispatch and exit 0 — the zero-spend way to check a resume before an unattended run")
 	reMeasure := flag.Bool("re-measure", false, "override the drift guard: dispatch planned cells even when their identity is already recorded under a different effort or model (deliberate re-measurement / new-model measurement)")
@@ -862,7 +872,7 @@ func main() {
 				Lane: c.Config.Lane, Model: c.Config.Model, Effort: c.Config.Effort, Trial: c.Trial,
 				OutcomeClass: "deferred", Note: why}
 		} else {
-			row = replayOne(c.GoldTask, c.Config, c.Trial, *orchBin, *verifyBin, *reposFlag, *timeoutSec, *maxNotional, *claudeExtra)
+			row = replayOne(c.GoldTask, c.Config, c.Trial, *orchBin, *verifyBin, *reposFlag, *timeoutSec, *maxNotional, *claudeExtra, *localExtra)
 		}
 		b, _ := json.Marshal(row)
 		fmt.Fprintln(out, string(b))
@@ -1090,7 +1100,32 @@ func replayArgs(taskID string, cfg policyeval.Config, prompt string, maxNotional
 // local, and the annotation is silently lost. That is not hypothetical: the
 // first live copilot smoke (EX-01, 2026-09-02) wrote a row with no served=
 // note for exactly this reason; the integration test below pins it.
-func replayOne(t goldtask.Task, cfg policyeval.Config, trial int, orchBin, verifyBin, repos string, timeoutSec int, maxNotional float64, claudeExtra string) (row Row) {
+func localExtraArgs(baseExtra string, execTask bool) string {
+	fields := strings.Fields(strings.TrimSpace(baseExtra))
+	if !execTask {
+		return strings.Join(fields, " ")
+	}
+	hasFlag := func(name string) bool {
+		for _, tok := range fields {
+			if tok == name || strings.HasPrefix(tok, name+"=") {
+				return true
+			}
+		}
+		return false
+	}
+	if !hasFlag("--allow-write") && !hasFlag("-allow-write") {
+		fields = append(fields, "--allow-write")
+	}
+	if !hasFlag("--allow-overwrite") && !hasFlag("-allow-overwrite") {
+		fields = append(fields, "--allow-overwrite")
+	}
+	if !hasFlag("--rules") && !hasFlag("-rules") {
+		fields = append(fields, "--rules", "off")
+	}
+	return strings.Join(fields, " ")
+}
+
+func replayOne(t goldtask.Task, cfg policyeval.Config, trial int, orchBin, verifyBin, repos string, timeoutSec int, maxNotional float64, claudeExtra, localExtra string) (row Row) {
 	lane, model := cfg.Lane, cfg.Model
 	row = Row{TS: time.Now().UTC().Format(time.RFC3339), Task: t.ID, Class: t.Class,
 		Lane: lane, Model: model, Effort: cfg.Effort, Trial: trial}
@@ -1119,6 +1154,11 @@ func replayOne(t goldtask.Task, cfg policyeval.Config, trial int, orchBin, verif
 	args := replayArgs(t.ID, cfg, t.Prompt, maxNotional)
 	if lane == "claude" && claudeExtra != "" {
 		args = append(args, "-extra", claudeExtra)
+	}
+	if lane == "local" {
+		if le := localExtraArgs(localExtra, t.Verify.Kind != "pure" && cwd != ""); le != "" {
+			args = append(args, "-extra", le)
+		}
 	}
 	if rc := routerClass(t.Class); rc != "" {
 		args = append(args, "-class", rc)
@@ -1186,7 +1226,11 @@ func replayOne(t goldtask.Task, cfg policyeval.Config, trial int, orchBin, verif
 
 	// Verify: pure in-process; exec via mr-goldverify on the candidate diff.
 	if t.Verify.Kind == "pure" {
-		row.VerifierPass = goldtask.PureCheck(t.Verify, stdout)
+		checkText := stdout
+		if txt := decodeAgentText(stdout); txt != "" {
+			checkText = txt
+		}
+		row.VerifierPass = goldtask.PureCheck(t.Verify, checkText)
 		return row
 	}
 	// Prefer the WORKTREE diff: a tool-enabled agent edits files in place and

@@ -319,7 +319,7 @@ func noteLaneHealth(off bool, lane, class string, now time.Time) {
 // ONE receipt threads origin/desc/rf + the strategy fields (sf.stamp) exactly
 // like every other lane — the executor appends NO second line (S3R-4). S3R-10:
 // NO ledger.Update is taken for the free local node.
-func runLocalLane(out io.Writer, prompt, class, model, cwd string, timeoutSec int, live bool, origin, desc string, rf recFields, sf strategyFields) (int, error) {
+func runLocalLane(out io.Writer, prompt, class, model, cwd string, timeoutSec int, extraArgs []string, live bool, origin, desc string, rf recFields, sf strategyFields) (int, error) {
 	now := time.Now().UTC()
 	cfg := orchcfg.Load(configPath())
 	root := cwd
@@ -329,11 +329,19 @@ func runLocalLane(out io.Writer, prompt, class, model, cwd string, timeoutSec in
 	d, verb := locallane.ResolveDoor(class, model)
 	bin := cfg.LocalOffloadBin
 	if d == locallane.DoorAgent {
+		if err := locallane.ValidateExtra(extraArgs); err != nil {
+			return 1, err
+		}
 		bin = cfg.LocalAgentBin
+	} else if len(extraArgs) > 0 {
+		return 1, fmt.Errorf("run: --extra is not accepted on the local cascade door")
 	}
 
 	if !live {
-		dry := map[string]any{"dry_run": true, "lane": "local", "root": root, "bin": bin}
+		dry := map[string]any{"dry_run": true, "lane": "local", "root": root, "bin": bin, "model": model}
+		if len(extraArgs) > 0 {
+			dry["extra"] = extraArgs
+		}
 		if d == locallane.DoorAgent {
 			dry["door"] = "agent"
 		} else {
@@ -387,7 +395,14 @@ func runLocalLane(out io.Writer, prompt, class, model, cwd string, timeoutSec in
 	var raw []byte
 	var err error
 	if d == locallane.DoorAgent {
-		o, raw, err = locallane.Run(context.Background(), bin, prompt, root, timeoutSec)
+		o, raw, err = locallane.RunWithOpts(context.Background(), locallane.RunOpts{
+			Bin:        bin,
+			Objective:  prompt,
+			Root:       root,
+			Model:      model,
+			Extra:      extraArgs,
+			TimeoutSec: timeoutSec,
+		})
 	} else {
 		o, raw, err = locallane.RunCascade(context.Background(), bin, verb, prompt, desc, timeoutSec)
 	}
